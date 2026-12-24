@@ -1,3 +1,4 @@
+import { YEAR_HEADINGS } from "../../export/report";
 import type { calculateLoan } from "../../loan/calculate";
 import { rupees } from "../../loan/format";
 
@@ -14,7 +15,7 @@ export function YearTable({ rows }: { rows: ReturnType<typeof calculateLoan>["ro
         <table className="w-full border-collapse text-sm tabular-nums">
           <thead>
             <tr>
-              {["Year", "Principal paid", "Interest paid", "Balance left"].map((heading) => (
+              {YEAR_HEADINGS.map((heading) => (
                 <th key={heading} scope="col" className={HEAD}>
                   {heading}
                 </th>

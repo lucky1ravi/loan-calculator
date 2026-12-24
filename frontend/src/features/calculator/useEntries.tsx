@@ -6,7 +6,7 @@ import { EntryField } from "./EntryField";
 
 /**
  * The entries of one calculator. `values` holds their numbers, or null while any of them is
- * wrong, and `inputs` their fields.
+ * wrong, `inputs` their fields and `texts` what stands in them.
  */
 export function useEntries<F extends Field>({ opening, limits }: Calculator<F>) {
   const fields = Object.keys(opening) as F[];
@@ -43,5 +43,5 @@ export function useEntries<F extends Field>({ opening, limits }: Calculator<F>) 
     />
   ));
 
-  return { values, inputs };
+  return { values, inputs, texts };
 }
