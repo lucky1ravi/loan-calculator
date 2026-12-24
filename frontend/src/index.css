@@ -3,6 +3,7 @@
 /* The product's colours. Change them here to match a brand. */
 @theme {
   --color-brand: #6a2c5c;
+  --color-brand-hover: #83436f;
   --color-tint: #f7eef4;
   --color-focus: #b9779f;
   --color-selection: #ecd3e4;

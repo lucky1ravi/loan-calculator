@@ -1,12 +1,19 @@
-import { readEntry } from "../../loan/check";
+import { useId } from "react";
+import { entryMessage, isMoney, readEntry } from "../../loan/check";
 import { grouped, rupees } from "../../loan/format";
 import type { Field, Limit } from "../../loan/settings";
 
-const LABELS: Record<Field, string> = { amount: "Loan amount", rate: "Yearly rate", years: "Length in years" };
+const LABELS: Record<Field, string> = {
+  amount: "Loan amount",
+  instalment: "Monthly instalment",
+  rate: "Yearly rate",
+  years: "Length in years",
+};
 
 /** How the limits are written under the slider. */
 const END: Record<Field, (value: number) => string> = {
   amount: rupees,
+  instalment: rupees,
   rate: (value) => `${value}%`,
   years: (value) => `${value} ${value === 1 ? "year" : "years"}`,
 };
@@ -24,11 +31,15 @@ type Props = {
 };
 
 export function EntryField({ field, limit, text, last, onChange }: Props) {
-  const id = `in-${field}`;
+  // Every calculator has a rate and a length, so an id can't come from the field's name alone.
+  const id = useId();
+  const errorId = `${id}-error`;
+  const money = isMoney(field);
+  const value = readEntry(field, text, limit);
+  const wrong = value === null;
 
   function groupAmount() {
-    const value = readEntry(field, text, limit);
-    if (field === "amount" && value !== null) {
+    if (money && value !== null) {
       onChange(grouped(value));
     }
   }
@@ -38,13 +49,17 @@ export function EntryField({ field, limit, text, last, onChange }: Props) {
       <label htmlFor={id} className="mb-1 block font-semibold">
         {LABELS[field]}
       </label>
-      <div className="flex items-center overflow-hidden rounded-lg border border-field bg-white focus-within:outline-3 focus-within:outline-focus">
-        {field === "amount" && <span className={UNIT}>₹</span>}
+      <div
+        className={`flex items-center overflow-hidden rounded-lg border bg-white focus-within:outline-3 focus-within:outline-focus ${wrong ? "border-2 border-danger" : "border-field"}`}
+      >
+        {money && <span className={UNIT}>₹</span>}
         <input
           id={id}
           type="text"
           inputMode={field === "rate" ? "decimal" : "numeric"}
           autoComplete="off"
+          aria-invalid={wrong}
+          aria-describedby={wrong ? errorId : undefined}
           value={text}
           onChange={(event) => onChange(event.target.value)}
           onBlur={groupAmount}
@@ -53,6 +68,11 @@ export function EntryField({ field, limit, text, last, onChange }: Props) {
         {field === "rate" && <span className={UNIT}>%</span>}
         {field === "years" && <span className={UNIT}>years</span>}
       </div>
+      {wrong && (
+        <p id={errorId} role="alert" className="mt-1.5 font-semibold text-danger">
+          {entryMessage(field, limit)}
+        </p>
+      )}
       <input
         type="range"
         aria-label={`${LABELS[field]} slider`}
@@ -60,8 +80,8 @@ export function EntryField({ field, limit, text, last, onChange }: Props) {
         {...limit}
         value={last}
         onChange={(event) => {
-          const { value } = event.target;
-          onChange(field === "amount" ? grouped(Number(value)) : value);
+          const slid = event.target.value;
+          onChange(money ? grouped(Number(slid)) : slid);
         }}
         className="mt-0.5 h-10 w-full accent-brand"
       />
