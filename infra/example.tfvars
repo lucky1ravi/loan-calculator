@@ -1,0 +1,4 @@
+# Copy to staging.tfvars or production.tfvars (not committed) and fill in.
+product        = "loan-calculator"
+environment    = "staging"
+github_subject = "repo:OWNER/NAME"
