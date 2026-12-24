@@ -4,6 +4,7 @@ import { readEntry } from "../../loan/check";
 import { grouped, rupees } from "../../loan/format";
 import type { Calculator, Field } from "../../loan/settings";
 import { EntryField } from "./EntryField";
+import { PieChart } from "./PieChart";
 
 const CARD = "min-w-0 rounded-lg border border-line bg-white p-[18px] max-[480px]:p-3";
 const ROW = "flex flex-wrap justify-between gap-x-3 border-b border-line py-[7px]";
@@ -30,7 +31,9 @@ export function LoanCalculator({ calculator }: { calculator: Calculator }) {
   const rate = readEntry("rate", texts.rate, limits.rate);
   const years = readEntry("years", texts.years, limits.years);
   const results =
-    amount !== null && rate !== null && years !== null ? calculateLoan({ amount, rate, years }) : null;
+    amount !== null && rate !== null && years !== null
+      ? { amount, ...calculateLoan({ amount, rate, years }) }
+      : null;
 
   return (
     <>
@@ -67,6 +70,7 @@ export function LoanCalculator({ calculator }: { calculator: Calculator }) {
                   <dd className="font-bold">{rupees(results.totalPayment)}</dd>
                 </div>
               </dl>
+              <PieChart principal={results.amount} interest={results.totalInterest} />
               <p className="mt-4 border-l-4 border-brand py-1 pl-2.5 font-semibold">
                 These results are estimates, not a loan offer.
               </p>
