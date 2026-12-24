@@ -3,7 +3,7 @@
  * character's place in the string is its byte's place in the file. It holds no date or time.
  */
 import { grouped, rupees } from "../loan/format";
-import { ESTIMATE, YEAR_HEADINGS, type LoanReport } from "./report";
+import { ESTIMATE, summary, title, YEAR_HEADINGS, type LoanReport } from "./report";
 
 type Font = "F1" | "F2"; // Helvetica and Helvetica-Bold. F3 is our rupee sign.
 
@@ -68,20 +68,17 @@ function pageContent(report: LoanReport) {
     commands.push(`${colour} RG 0.75 w ${LEFT} ${y} m ${RIGHT} ${y} l S`);
   }
 
-  text(`Loan Calculator: ${report.name}`, LEFT, 790, { font: "F2", size: 16 });
+  text(title(report), LEFT, 790, { font: "F2", size: 16 });
 
-  const values = [
-    ["Loan amount", rupees(report.amount)],
-    ["Yearly rate", `${report.rate}%`],
-    ["Length in years", String(report.years)],
-    ["Monthly instalment", rupees(report.instalment)],
-    ["Total interest", rupees(report.totalInterest)],
-    ["Total payment", rupees(report.totalPayment)],
-  ] as const;
-  values.forEach(([label, value], index) => {
+  const format = {
+    amount: rupees,
+    rate: (value: number) => `${value}%`,
+    years: String,
+  };
+  summary(report).forEach(({ label, value, kind }, index) => {
     const y = 762 - index * 18;
     text(label, LEFT, y, { colour: SOFT });
-    textEndingAt(value, RIGHT, y, { font: "F2" });
+    textEndingAt(format[kind](value), RIGHT, y, { font: "F2" });
     rule(y - 6);
   });
 
