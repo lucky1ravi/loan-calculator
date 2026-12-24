@@ -5,6 +5,7 @@ import { grouped, rupees } from "../../loan/format";
 import type { Calculator, Field } from "../../loan/settings";
 import { EntryField } from "./EntryField";
 import { PieChart } from "./PieChart";
+import { YearTable } from "./YearTable";
 
 const CARD = "min-w-0 rounded-lg border border-line bg-white p-[18px] max-[480px]:p-3";
 const ROW = "flex flex-wrap justify-between gap-x-3 border-b border-line py-[7px]";
@@ -78,6 +79,7 @@ export function LoanCalculator({ calculator }: { calculator: Calculator }) {
           )}
         </section>
       </div>
+      {results && <YearTable rows={results.rows} />}
     </>
   );
 }
