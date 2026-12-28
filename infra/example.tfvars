@@ -2,3 +2,4 @@
 product        = "loan-calculator"
 environment    = "staging"
 github_subject = "repo:OWNER/NAME"
+budget_email   = "you@example.com"
