@@ -1,7 +1,9 @@
 # Puts a version of the product on AWS. It never runs by itself: a person starts it
 # (Actions, Release, Run workflow). It releases only a commit of main whose tests passed,
-# and to production only what has already run on staging. See infra/README.md.
+# and to production only what has run on staging and passed UAT. See infra/README.md.
 name: Release
+# The factory reads this name to show what runs where. Keep its form.
+run-name: Release ${{ inputs.version || github.sha }} to ${{ inputs.environment }}
 
 on:
   workflow_dispatch:
@@ -33,7 +35,7 @@ jobs:
     permissions:
       contents: read
       checks: read
-      deployments: read
+      statuses: write
       id-token: write
     env:
       TARGET: ${{ inputs.environment }}
@@ -45,6 +47,7 @@ jobs:
       DISTRIBUTION: ${{ vars.AWS_DISTRIBUTION }}
       PRODUCT_URL: ${{ vars.PRODUCT_URL }}
       SKIP_STAGING: ${{ vars.SKIP_STAGING }}
+      SKIP_UAT: ${{ vars.SKIP_UAT }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -64,17 +67,26 @@ jobs:
             [ "$passed" -gt 0 ] || fail "The check '$check' hasn't passed for this commit."
           done
           if [ "$TARGET" = production ] && [ "$SKIP_STAGING" != true ]; then
-            found=
-            for id in $(gh api "repos/$GH_REPO/deployments?sha=$VERSION&environment=staging" -q '.[].id'); do
-              ok=$(gh api "repos/$GH_REPO/deployments/$id/statuses" \
-                -q '[.[] | select(.state == "success")] | length')
-              [ "$ok" -gt 0 ] && found=yes
-            done
-            [ -n "$found" ] || fail "Release this commit to staging first."
+            ran=$(gh api "repos/$GH_REPO/commits/$VERSION/statuses?per_page=100" \
+              -q '[.[] | select(.context == "staging")][0].state')
+            [ "$ran" = success ] || fail "Release this commit to staging first."
+          fi
+          if [ "$TARGET" = production ] && [ "$SKIP_UAT" != true ]; then
+            # The newest answer counts.
+            signed=$(gh api "repos/$GH_REPO/commits/$VERSION/statuses?per_page=100" \
+              -q '[.[] | select(.context == "uat")][0].state')
+            [ "$signed" = success ] || fail "UAT hasn't passed this version. Run 'UAT sign-off' first."
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: '${{ env.VERSION }}', persist-credentials: false }
+
+      - name: List every part of this version (SBOM)
+        run: |
+          mkdir -p sbom
+          (cd frontend && npm sbom --package-lock-only --sbom-format cyclonedx > ../sbom/screens.json)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'parts-${{ env.VERSION }}', path: sbom, retention-days: 90 }
 
       # GitHub proves to AWS which repository and environment this is. No key is stored.
       - name: Sign in to AWS
@@ -113,3 +125,26 @@ jobs:
 
       - name: Check that the product answers
         run: curl -sSf --retry 10 --retry-delay 6 --retry-all-errors "$PRODUCT_URL" > /dev/null
+
+      # Passive checks of the running product, as a stranger sees it. Production takes only a
+      # version whose staging release succeeded, so a serious finding stops it here.
+      - name: Scan staging for weak points
+        if: env.TARGET == 'staging' && vars.SKIP_SCAN != 'true'
+        run: |
+          mkdir -m 777 scan
+          docker run --rm -v "$PWD/scan:/zap/wrk" \
+            ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-baseline.py -t "$PRODUCT_URL" -J report.json -r report.html -I
+          high=$(jq '[.site[].alerts[] | select(.riskcode == "3")] | length' scan/report.json)
+          [ "$high" = 0 ] || { echo "::error::The scan found $high serious weak points. See scan-report."; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && env.TARGET == 'staging' && vars.SKIP_SCAN != 'true'
+        with: { name: 'scan-report', path: scan, if-no-files-found: ignore }
+
+      # Written on the commit that was released, and only when every step above passed. GitHub's
+      # own record of a deployment names the newest commit, also when an older one was asked for.
+      - name: Note that this version ran on staging
+        if: env.TARGET == 'staging'
+        run: |
+          gh api "repos/$GH_REPO/statuses/$VERSION" -f state=success -f context=staging \
+            -f description="Released to staging" > /dev/null
